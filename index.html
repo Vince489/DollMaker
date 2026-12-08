@@ -176,8 +176,7 @@
          allowNone  – show a "None" tile (default: true)
          crop       – 'auto' (fit to the sprite's visible pixels, default)
                       or { x, y, w, h } in 128px canvas coords
-         randomize  – false to skip this slot when the dice is rolled
-         noneChance – 0–1, how often the dice picks None (if allowNone)
+
        ===================================================================== */
 
     const canvas = document.getElementById('dollCanvas');
@@ -222,9 +221,8 @@
             label: 'Skin',
             layer: 'body',
             allowNone: false,
-            randomize: false,
             items: [
-              { name: 'Base 1', src: 'sprites/base2.png' }
+              { name: 'Base 1', src: 'sprites/base-1.png' }
             ]
           },
           {
@@ -232,7 +230,9 @@
             label: 'Nipples',
             layer: 'nipples',
             items: [
-              { name: 'Nipples 1', src: 'sprites/nipples-3.png' }
+              { name: 'Nipples 1', src: 'sprites/nipples-1.png' },
+              { name: 'Nipples 2', src: 'sprites/nipples-2.png' },
+              { name: 'Nipples 3', src: 'sprites/nipples-3.png' }
             ]
           },
           {
@@ -240,7 +240,7 @@
             label: 'Slit',
             layer: 'slit',
             items: [
-              { name: 'Slit 1', src: 'sprites/slit.png' },
+              { name: 'Slit 1', src: 'sprites/slit-1.png' },
               { name: 'Slit 2', src: 'sprites/slit-2.png' }
             ]
           },
@@ -264,7 +264,8 @@
             label: 'Eyes',
             layer: 'eyes',
             items: [
-              { name: 'Eyes 1', src: 'sprites/eyes.png' }
+              { name: 'Eyes 1', src: 'sprites/eyes-1.png' },
+              { name: 'Eyes 2', src: 'sprites/eyes-2.png' }
             ]
           },
           {
@@ -290,15 +291,6 @@
             items: [
               { name: 'Mouth 1', src: 'sprites/mouth.png' }
             ]
-          },
-          {
-            id: 'beautyMark',
-            label: 'Mark',
-            layer: 'beautyMark',
-            noneChance: 0.6,
-            items: [
-              { name: 'Beauty Mark', src: 'sprites/beauty-mark.png' }
-            ]
           }
         ]
       },
@@ -311,7 +303,6 @@
             id: 'eyeshadow',
             label: 'Shadow',
             layer: 'eyeshadow',
-            noneChance: 0.5,
             items: [
               { name: 'Shadow 1', src: 'sprites/eye-shadow.png' }
             ]
@@ -320,7 +311,6 @@
             id: 'eyewing',
             label: 'Liner',
             layer: 'eyewing',
-            noneChance: 0.5,
             items: [
               { name: 'Wing 1', src: 'sprites/eye-wings.png' }
             ]
@@ -329,9 +319,16 @@
             id: 'lashes',
             label: 'Lashes',
             layer: 'lashes',
-            noneChance: 0.5,
             items: [
               { name: 'Lashes 1', src: 'sprites/lashes.png' }
+            ]
+          },
+          {
+            id: 'beautyMark',
+            label: 'Mark',
+            layer: 'beautyMark',
+            items: [
+              { name: 'Beauty Mark', src: 'sprites/beauty-mark.png' }
             ]
           }
           // { id: 'blush', label: 'Blush', layer: 'blush', items: [] },
@@ -387,7 +384,7 @@
 
     // 3. DEFAULT LOOK (layer -> sprite). Any layer not listed starts empty.
     const DEFAULTS = {
-      body: 'sprites/base2.png'
+      body: 'sprites/base.png'
     };
 
     // ---------------------------------------------------------------------
