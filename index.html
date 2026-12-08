@@ -35,11 +35,12 @@
 
       <!-- Canvas Wrapper + Floating Corner Overlays -->
       <div class="relative w-full sm:w-auto flex items-center justify-center">
+        <!-- The canvas's CSS background is the viewing backdrop only; it is never exported. -->
         <canvas
           id="dollCanvas"
           width="128"
           height="128"
-          class="w-full max-w-[44vh] aspect-square sm:w-[320px] sm:h-[320px] sm:max-w-none lg:w-[376px] lg:h-[376px] pixelated bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/nYDCgBDAm9BGDWAAJyRCgLaBCAAgXwixzAS0pgAAAABJRU5ErkJggg==')] sm:rounded-xl sm:border sm:border-slate-700 shadow-inner"
+          class="w-full max-w-[44vh] aspect-square sm:w-[320px] sm:h-[320px] sm:max-w-none lg:w-[376px] lg:h-[376px] pixelated sm:rounded-xl sm:border sm:border-slate-700 shadow-inner"
         ></canvas>
 
         <!-- Floating Reset Overlay Button (Bottom-Left) -->
@@ -121,13 +122,14 @@
         </button>
       </div>
 
-      <!-- Modal Preview -->
-      <div class="flex justify-center bg-slate-950 rounded-xl p-3 border border-slate-700/80">
+      <!-- Modal Preview (checkerboard shows exactly what's transparent in the export) -->
+      <div class="flex flex-col items-center gap-2 bg-slate-950 rounded-xl p-3 border border-slate-700/80">
         <img
           id="modalPreviewImg"
           alt="Doll export preview"
           class="w-44 h-44 pixelated rounded-lg bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/nYDCgBDAm9BGDWAAJyRCgLaBCAAgXwixzAS0pgAAAABJRU5ErkJggg==')]"
         />
+        <p id="exportBgNote" class="text-[11px] text-slate-400 text-center"></p>
       </div>
 
       <!-- Resolution & Download -->
@@ -172,6 +174,10 @@
        • New top-level category: add an object to CATALOG with
            id, label, icon (inline SVG) and slots.
 
+       • New background: add { name, color: '#hex' } or
+         { name, src: 'sprites/some-bg.png' } (128x128) to the Background
+         category's `items` array.
+
        Slot options:
          allowNone  – show a "None" tile (default: true)
          crop       – 'auto' (fit to the sprite's visible pixels, default)
@@ -179,9 +185,14 @@
 
        ===================================================================== */
 
+    // VIEWING BACKDROP: shown behind the doll while editing so details are
+    // easy to see. It is CSS only and is never written into the exported PNG.
+    const VIEW_BG = '#a7b1c2';
+
     const canvas = document.getElementById('dollCanvas');
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
+    canvas.style.backgroundColor = VIEW_BG;
 
     // 1. RENDER ORDER (bottom layer -> top layer)
     //    Every slot's `layer` must appear here. Add new layers at the depth
@@ -365,7 +376,7 @@
               { name: 'Bikini Top', src: 'sprites/bikini-top.png' },
               { name: 'Cream Top', src: 'sprites/cream-top.png' },
               { name: 'White Cami', src: 'sprites/White-Cami.png' },
-              { name: 'Wet Cami', src: 'sprites/Wet-Cami.png' }
+              { name: 'Wet Cami', src: 'sprites/wet-cami.png' }
             ]
           },
           {
@@ -374,7 +385,6 @@
             layer: 'bottom',
             items: [
               { name: 'Sling String', src: 'sprites/white-string-bottom.png' },
-              { name: 'Jean Shorts', src: 'sprites/Jean-Shorts.png' }
             ]
           }
           // { id: 'outerwear', label: 'Outerwear', layer: 'outerwear', items: [] },
@@ -395,6 +405,32 @@
             ]
           }
         ]
+      },
+      {
+        id: 'background',
+        label: 'Background',
+        icon: `<svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 17l5-4.5 3.5 3 3-2.5 4.5 3.5"/></svg>`,
+        slots: [
+          {
+            // Background slot: drawn behind every layer and IS exported.
+            // Items can be an image ({ name, src }, 128x128) or a color ({ name, color }).
+            // "None" = transparent PNG.
+            id: 'bgColor',
+            label: 'Background',
+            type: 'color',
+            items: [
+              { name: 'Poolside', src: 'sprites/poolside.png' },
+              { name: 'White', color: '#ffffff' },
+              { name: 'Blush', color: '#f9c6d3' },
+              { name: 'Peach', color: '#fcd9b8' },
+              { name: 'Butter', color: '#fdf1b8' },
+              { name: 'Mint', color: '#c4ecd9' },
+              { name: 'Sky', color: '#bfe0f7' },
+              { name: 'Lilac', color: '#d9c9f2' },
+              { name: 'Charcoal', color: '#2b2f3a' }
+            ]
+          }
+        ]
       }
     ];
 
@@ -412,6 +448,7 @@
     const SLOT_BY_ID = Object.fromEntries(ALL_SLOTS.map((s) => [s.id, s]));
 
     ALL_SLOTS.forEach((slot) => {
+      if (slot.type === 'color') return;
       if (!LAYER_ORDER.includes(slot.layer)) {
         console.warn(`Slot "${slot.id}" uses layer "${slot.layer}", which is missing from LAYER_ORDER, so it won't draw.`);
       }
@@ -423,6 +460,11 @@
     }
 
     let activeLayers = buildDefaultLayers();
+    let activeBackground = ''; // '' = transparent, '#hex' = color, anything else = image path
+
+    function isColorBg(value) {
+      return typeof value === 'string' && value.startsWith('#');
+    }
     let currentCategoryId = CATALOG[0].id;
     let currentSlotFilter = 'all';
 
@@ -451,12 +493,25 @@
 
     async function renderDoll() {
       const token = ++renderToken;
-      const images = await Promise.all(LAYER_ORDER.map((layer) => loadImage(activeLayers[layer])));
+      const bgSrc = activeBackground && !isColorBg(activeBackground) ? activeBackground : '';
+      const [bgImg, ...images] = await Promise.all([
+        loadImage(bgSrc),
+        ...LAYER_ORDER.map((layer) => loadImage(activeLayers[layer]))
+      ]);
 
       // A newer render started while we were loading; let it win.
       if (token !== renderToken) return;
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Chosen background is painted into the canvas pixels, so it exports.
+      if (bgImg) {
+        ctx.drawImage(bgImg, 0, 0, 128, 128);
+      } else if (isColorBg(activeBackground)) {
+        ctx.fillStyle = activeBackground;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
       images.forEach((img) => {
         if (img) ctx.drawImage(img, 0, 0, 128, 128);
       });
@@ -555,6 +610,7 @@
 
     // A removable slot counts as "filled" when something is equipped in it.
     function isSlotFilled(slot) {
+      if (slot.type === 'color') return activeBackground !== '';
       return slot.allowNone && activeLayers[slot.layer] !== '';
     }
 
@@ -618,6 +674,26 @@
       }).join('');
     }
 
+    function tileClasses(isActive) {
+      return `group relative aspect-square rounded-xl overflow-hidden flex items-center justify-center transition cursor-pointer border-2 ${
+        isActive
+          ? 'bg-slate-700/90 border-indigo-400 shadow-lg ring-2 ring-indigo-400/30'
+          : 'bg-slate-900/70 hover:bg-slate-800 border-slate-700/80'
+      }`;
+    }
+
+    function tileLabelHtml(label, isActive) {
+      return `
+        <span class="absolute bottom-1.5 inset-x-1.5 mx-auto w-fit max-w-[calc(100%-0.75rem)] px-2 py-0.5 rounded-md bg-slate-950/90 text-[10px] sm:text-[11px] font-medium truncate text-center border transition ${
+          isActive
+            ? 'border-indigo-400 text-indigo-200 shadow-sm'
+            : 'border-slate-700/80 text-slate-200 group-hover:border-slate-500'
+        }">
+          ${label}
+        </span>
+      `;
+    }
+
     function tileHtml({ slotId, src, label, isActive, isNone }) {
       const inner = isNone
         ? `<svg class="w-7 h-7 sm:w-8 sm:h-8 -mt-2 ${isActive ? 'text-indigo-400' : 'text-slate-500 group-hover:text-slate-300'}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -638,21 +714,43 @@
           data-src="${src}"
           title="${label}"
           aria-pressed="${isActive}"
-          class="item-btn group relative aspect-square rounded-xl overflow-hidden flex items-center justify-center transition cursor-pointer border-2 ${
-            isActive
-              ? 'bg-slate-700/90 border-indigo-400 shadow-lg ring-2 ring-indigo-400/30'
-              : 'bg-slate-900/70 hover:bg-slate-800 border-slate-700/80'
-          }"
+          class="item-btn ${tileClasses(isActive)}"
         >
           ${inner}
-          <span class="absolute bottom-1.5 inset-x-1.5 mx-auto w-fit max-w-[calc(100%-0.75rem)] px-2 py-0.5 rounded-md bg-slate-950/90 text-[10px] sm:text-[11px] font-medium truncate text-center border transition ${
-            isActive
-              ? 'border-indigo-400 text-indigo-200 shadow-sm'
-              : 'border-slate-700/80 text-slate-200 group-hover:border-slate-500'
-          }">
-            ${label}
-          </span>
+          ${tileLabelHtml(label, isActive)}
         </button>
+      `;
+    }
+
+    function colorTileHtml({ slotId, color, label, isActive }) {
+      return `
+        <button
+          type="button"
+          data-slot="${slotId}"
+          data-color="${color}"
+          title="${label}"
+          aria-pressed="${isActive}"
+          class="item-btn ${tileClasses(isActive)}"
+        >
+          <span class="w-3/5 h-3/5 -mt-3 rounded-lg border border-slate-600 shadow-inner" style="background:${color}"></span>
+          ${tileLabelHtml(label, isActive)}
+        </button>
+      `;
+    }
+
+    function customColorTileHtml(slot) {
+      const isPreset = slot.items.some((i) => i.color === activeBackground);
+      const isActive = isColorBg(activeBackground) && !isPreset;
+      const swatch = isActive
+        ? activeBackground
+        : 'conic-gradient(#f87171,#fbbf24,#a3e635,#34d399,#38bdf8,#818cf8,#e879f9,#f87171)';
+      const value = isColorBg(activeBackground) ? activeBackground : '#ffffff';
+      return `
+        <label title="Custom color" class="${tileClasses(isActive)}">
+          <span class="w-3/5 h-3/5 -mt-3 rounded-full border border-slate-600" style="background:${swatch}"></span>
+          ${tileLabelHtml('Custom', isActive)}
+          <input id="customBgInput" type="color" value="${value}" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" aria-label="Custom background color" />
+        </label>
       `;
     }
 
@@ -663,8 +761,27 @@
           : ALL_SLOTS.filter((s) => s.id === currentSlotFilter);
 
       itemsContainer.innerHTML = visibleSlots.map((slot) => {
-        const current = activeLayers[slot.layer];
         let tiles = '';
+
+        if (slot.type === 'color') {
+          tiles += tileHtml({ slotId: slot.id, src: '', label: 'None', isActive: activeBackground === '', isNone: true });
+          tiles += slot.items.map((item) =>
+            item.src
+              ? tileHtml({ slotId: slot.id, src: item.src, label: item.name, isActive: activeBackground === item.src })
+              : colorTileHtml({ slotId: slot.id, color: item.color, label: item.name, isActive: activeBackground === item.color })
+          ).join('');
+          tiles += customColorTileHtml(slot);
+
+          return `
+            <section>
+              <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">${slot.label}</h2>
+              <p class="text-[11px] text-slate-500 mb-2">None saves a transparent PNG. The gray behind the doll is only for viewing.</p>
+              <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">${tiles}</div>
+            </section>
+          `;
+        }
+
+        const current = activeLayers[slot.layer];
 
         if (slot.allowNone) {
           tiles += tileHtml({ slotId: slot.id, src: '', label: 'None', isActive: current === '', isNone: true });
@@ -719,7 +836,26 @@
       const slot = SLOT_BY_ID[btn.dataset.slot];
       if (!slot) return;
 
-      activeLayers[slot.layer] = btn.dataset.src;
+      if (slot.type === 'color') {
+        activeBackground = btn.dataset.color || btn.dataset.src || '';
+      } else {
+        activeLayers[slot.layer] = btn.dataset.src;
+      }
+      renderSidebar();
+      renderDoll();
+    });
+
+    // Custom color: preview live while dragging, rebuild the tiles once the
+    // picker closes (rebuilding mid-drag would close the native picker).
+    itemsContainer.addEventListener('input', (e) => {
+      if (e.target.id !== 'customBgInput') return;
+      activeBackground = e.target.value;
+      renderDoll();
+    });
+
+    itemsContainer.addEventListener('change', (e) => {
+      if (e.target.id !== 'customBgInput') return;
+      activeBackground = e.target.value;
       renderSidebar();
       renderDoll();
     });
@@ -727,9 +863,17 @@
     // 8. RESET & SAVE MODAL
     const saveModal = document.getElementById('saveModal');
     const modalPreviewImg = document.getElementById('modalPreviewImg');
+    const exportBgNote = document.getElementById('exportBgNote');
+
+    function describeBackground() {
+      if (!activeBackground) return 'Transparent background';
+      const preset = SLOT_BY_ID.bgColor.items.find((i) => (i.color || i.src) === activeBackground);
+      return `Background: ${preset ? preset.name : activeBackground.toUpperCase()}`;
+    }
 
     function openSaveModal() {
       modalPreviewImg.src = canvas.toDataURL('image/png');
+      exportBgNote.textContent = describeBackground();
       saveModal.classList.remove('hidden');
       saveModal.classList.add('flex');
     }
@@ -752,6 +896,7 @@
 
     document.getElementById('resetBtn').addEventListener('click', () => {
       activeLayers = buildDefaultLayers();
+      activeBackground = '';
       renderSidebar();
       renderDoll();
     });
