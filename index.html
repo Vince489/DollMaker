@@ -260,7 +260,12 @@
             label: 'Pubic Hair',
             layer: 'pube',
             items: [
-              { name: 'Pubic Hair 1', src: 'sprites/pube-3.png' }
+              { name: 'Pubic Hair 1', src: 'sprites/pubes/pubic-hair-1.png' },
+              { name: 'Pubic Hair 2', src: 'sprites/pubes/pubic-hair-2.png' },
+              { name: 'Pubic Hair 3', src: 'sprites/pubes/pubic-hair-3.png' },
+              { name: 'Pubic Hair 4', src: 'sprites/pubes/pubic-hair-4.png' },
+              { name: 'Pubic Hair 5', src: 'sprites/pubes/pubic-hair-5.png' },
+              { name: 'Pubic Hair 6', src: 'sprites/pubes/pubic-hair-6.png' }
             ]
           }
         ]
@@ -901,6 +906,10 @@
       renderDoll();
     });
 
+    function randomId(len = 8) {
+      return Math.random().toString(36).slice(2, 2 + len);
+    }
+
     document.getElementById('downloadBtn').addEventListener('click', () => {
       const scale = Number(document.getElementById('exportScale').value) || 4;
 
@@ -913,7 +922,7 @@
       exportCtx.drawImage(canvas, 0, 0, exportCanvas.width, exportCanvas.height);
 
       const link = document.createElement('a');
-      link.download = `my-doll-${exportCanvas.width}x${exportCanvas.height}.png`;
+      link.download = `doll-${randomId()}-${exportCanvas.width}x${exportCanvas.height}.png`;
       link.href = exportCanvas.toDataURL('image/png');
       link.click();
     });
