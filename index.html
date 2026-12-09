@@ -139,6 +139,8 @@
           aria-label="Export size"
           class="py-2.5 px-3 bg-slate-900 hover:bg-slate-700 text-slate-100 rounded-xl font-medium text-xs sm:text-sm border border-slate-600 focus:outline-none focus:border-indigo-400 cursor-pointer"
         >
+          <option value="1">128×128</option>
+          <option value="2">256×256</option>
           <option value="4" selected>512×512</option>
           <option value="8">1024×1024</option>
         </select>
@@ -826,6 +828,7 @@
       currentCategoryId = btn.dataset.catId;
       currentSlotFilter = 'all';
       renderSidebar();
+      itemsContainer.scrollTop = 0;
     });
 
     subTabsEl.addEventListener('click', (e) => {
