@@ -340,9 +340,7 @@
             layer: 'eyes',
             items: [
               { name: 'Eyes 1', src: 'sprites/eyes-1.png' },
-              { name: 'Eyes 2', src: 'sprites/eyes-2.png' },
-              { name: 'Eyes 3', src: 'sprites/eyes-3.png' },
-              { name: 'Eyes 4', src: 'sprites/eyes-4.png' }
+              { name: 'Eyes 2', src: 'sprites/eyes-2.png' }
             ]
           },
           {
@@ -501,6 +499,7 @@
             items: [
               { name: 'Poolside', src: 'sprites/poolside.png' },
               { name: 'Beach', src: 'sprites/beach-32.png' },
+              { name: 'Vacation', src: 'sprites/sky.png' },
               { name: 'White', color: '#ffffff' },
               { name: 'Blush', color: '#f9c6d3' },
               { name: 'Peach', color: '#fcd9b8' },
@@ -552,6 +551,88 @@
     // 4. IMAGE LOADER & MAIN CANVAS RENDERER
     const imageCache = {};
 
+    // ---------------------------------------------------------------------
+    // Eye color recoloring (iris-only, preserves dark outlines/pupils and
+    // bright catchlights). No extra PNGs needed.
+    // ---------------------------------------------------------------------
+    const EYE_PRESETS = [
+      { name: 'Original', color: '' },
+      { name: 'Amber', color: '#e08a2e' },
+      { name: 'Emerald', color: '#2ea86f' },
+      { name: 'Sapphire', color: '#3b82f6' },
+      { name: 'Violet', color: '#9333ea' },
+      { name: 'Hazel', color: '#8c6d3f' },
+      { name: 'Crimson', color: '#dc2626' }
+    ];
+
+    let activeEyeColor = ''; // '' = original sprite colors, '#rrggbb' = recolored iris
+    const recoloredEyeCache = {};
+
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      const num = parseInt(clean, 16);
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    // Recolors iris-like pixels while preserving dark outlines/pupils and bright highlights.
+    // Adjust `minLuma` / `maxLuma` if your eye sprites use slightly different shading values.
+    function getRecoloredEyeCanvas(baseImg, src, hexColor) {
+      if (!hexColor) return baseImg;
+
+      const cacheKey = `${src}::${hexColor.toLowerCase()}`;
+      if (recoloredEyeCache[cacheKey]) return recoloredEyeCache[cacheKey];
+
+      const w = baseImg.naturalWidth || baseImg.width;
+      const h = baseImg.naturalHeight || baseImg.height;
+
+      const offscreen = document.createElement('canvas');
+      offscreen.width = w;
+      offscreen.height = h;
+      const oCtx = offscreen.getContext('2d');
+      oCtx.imageSmoothingEnabled = false;
+      oCtx.drawImage(baseImg, 0, 0);
+
+      let imgData;
+      try {
+        imgData = oCtx.getImageData(0, 0, w, h);
+      } catch (err) {
+        // Fallback if opened via file:// without a local server
+        return baseImg;
+      }
+
+      const { r: tr, g: tg, b: tb } = hexToRgb(hexColor);
+      const data = imgData.data;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const a = data[i + 3];
+        if (a === 0) continue;
+
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+
+        // Perceived brightness (0..255)
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+
+        // Keep dark pupils/lashes/outlines (< 55) and bright specular highlights (> 225) untouched
+        if (luma >= 55 && luma <= 225) {
+          // Scale target color by relative brightness so shading steps remain intact
+          const shade = luma / 150;
+          data[i] = Math.min(255, Math.max(0, Math.round(tr * shade)));
+          data[i + 1] = Math.min(255, Math.max(0, Math.round(tg * shade)));
+          data[i + 2] = Math.min(255, Math.max(0, Math.round(tb * shade)));
+        }
+      }
+
+      oCtx.putImageData(imgData, 0, 0);
+      recoloredEyeCache[cacheKey] = offscreen;
+      return offscreen;
+    }
+
     function loadImage(src) {
       return new Promise((resolve) => {
         if (!src) return resolve(null);
@@ -593,8 +674,14 @@
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
 
-      images.forEach((img) => {
-        if (img) ctx.drawImage(img, 0, 0, 128, 128);
+      images.forEach((img, idx) => {
+        if (!img) return;
+        const layerName = LAYER_ORDER[idx];
+        const drawable =
+          layerName === 'eyes' && activeEyeColor
+            ? getRecoloredEyeCanvas(img, activeLayers.eyes, activeEyeColor)
+            : img;
+        ctx.drawImage(drawable, 0, 0, 128, 128);
       });
     }
 
@@ -679,7 +766,11 @@
         let crop = slot && slot.crop !== 'auto' ? slot.crop : getAutoCrop(img, src);
         if (!crop) crop = { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight };
 
-        tCtx.drawImage(img, crop.x, crop.y, crop.w, crop.h, 0, 0, tCanvas.width, tCanvas.height);
+        const drawable =
+          slot && slot.id === 'eyes' && activeEyeColor
+            ? getRecoloredEyeCanvas(img, src, activeEyeColor)
+            : img;
+        tCtx.drawImage(drawable, crop.x, crop.y, crop.w, crop.h, 0, 0, tCanvas.width, tCanvas.height);
       }
     }
 
@@ -835,13 +926,67 @@
       `;
     }
 
+    function eyeColorPickerHtml() {
+      const isCustom =
+        activeEyeColor !== '' &&
+        !EYE_PRESETS.some((p) => p.color.toLowerCase() === activeEyeColor.toLowerCase());
+
+      const presetButtons = EYE_PRESETS.map((preset) => {
+        const isSelected = preset.color.toLowerCase() === activeEyeColor.toLowerCase();
+        const swatchStyle = preset.color
+          ? `background:${preset.color}`
+          : 'background:linear-gradient(135deg,#64748b 50%,#cbd5e1 50%)';
+
+        return `
+          <button
+            type="button"
+            data-eye-color="${preset.color}"
+            title="${preset.name}"
+            aria-pressed="${isSelected}"
+            class="eye-color-btn w-7 h-7 rounded-full border-2 transition cursor-pointer ${
+              isSelected ? 'border-indigo-400 scale-110 ring-2 ring-indigo-400/30' : 'border-slate-600 hover:border-slate-400'
+            }"
+            style="${swatchStyle}"
+          ></button>
+        `;
+      }).join('');
+
+      const customSwatch = isCustom
+        ? activeEyeColor
+        : 'conic-gradient(#f87171,#fbbf24,#a3e635,#34d399,#38bdf8,#818cf8,#e879f9,#f87171)';
+
+      return `
+        <div class="mt-3 pt-3 border-t border-slate-700/70 flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-[11px] font-medium text-slate-400">Eye Color</span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${presetButtons}
+            <label
+              title="Custom eye color"
+              class="relative w-7 h-7 rounded-full border-2 overflow-hidden cursor-pointer flex items-center justify-center transition ${
+                isCustom ? 'border-indigo-400 scale-110 ring-2 ring-indigo-400/30' : 'border-slate-600 hover:border-slate-400'
+              }"
+              style="background:${customSwatch}"
+            >
+              <input
+                id="customEyeColorInput"
+                type="color"
+                value="${activeEyeColor || '#3b82f6'}"
+                aria-label="Custom eye color"
+                class="opacity-0 w-full h-full cursor-pointer"
+              />
+            </label>
+          </div>
+        </div>
+      `;
+    }
+
     function renderItems(category) {
       const visibleSlots =
         currentSlotFilter === 'all'
           ? ALL_SLOTS.filter((s) => s.categoryId === category.id)
           : ALL_SLOTS.filter((s) => s.id === currentSlotFilter);
 
-      itemsContainer.innerHTML = visibleSlots.map((slot) => {
+      let html = visibleSlots.map((slot) => {
         let tiles = '';
 
         if (slot.type === 'color') {
@@ -883,6 +1028,12 @@
           </section>
         `;
       }).join('');
+
+    if (visibleSlots.some((s) => s.id === 'eyes')) {
+      html += eyeColorPickerHtml();
+    }
+
+    itemsContainer.innerHTML = html;
     }
 
     function renderSidebar() {
@@ -913,6 +1064,14 @@
     });
 
     itemsContainer.addEventListener('click', (e) => {
+      const eyeBtn = e.target.closest('.eye-color-btn');
+      if (eyeBtn) {
+        activeEyeColor = eyeBtn.dataset.eyeColor || '';
+        renderSidebar();
+        renderDoll();
+        return;
+      }
+
       const btn = e.target.closest('.item-btn');
       if (!btn) return;
       const slot = SLOT_BY_ID[btn.dataset.slot];
@@ -930,12 +1089,23 @@
     // Custom color: preview live while dragging, rebuild the tiles once the
     // picker closes (rebuilding mid-drag would close the native picker).
     itemsContainer.addEventListener('input', (e) => {
+      if (e.target.id === 'customEyeColorInput') {
+        activeEyeColor = e.target.value;
+        renderDoll();
+        return;
+      }
       if (e.target.id !== 'customBgInput') return;
       activeBackground = e.target.value;
       renderDoll();
     });
 
     itemsContainer.addEventListener('change', (e) => {
+      if (e.target.id === 'customEyeColorInput') {
+        activeEyeColor = e.target.value;
+        renderSidebar();
+        renderDoll();
+        return;
+      }
       if (e.target.id !== 'customBgInput') return;
       activeBackground = e.target.value;
       renderSidebar();
@@ -979,6 +1149,7 @@
     document.getElementById('resetBtn').addEventListener('click', () => {
       activeLayers = buildDefaultLayers();
       activeBackground = '';
+      activeEyeColor = '';
       renderSidebar();
       renderDoll();
     });
