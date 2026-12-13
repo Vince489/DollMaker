@@ -217,6 +217,7 @@
       // 'lipColor',
       'bottom',
       'top',
+      'swimsuits',
       'costumes',
       // 'outerwear',
       'earrings',
@@ -445,7 +446,6 @@
             layer: 'top',
             items: [
               { name: 'Lime Top', src: 'sprites/string-top.png' },
-              { name: 'Cream Top', src: 'sprites/cream-top.png' },
               { name: 'White Cami', src: 'sprites/White-Cami.png' },
               { name: 'Wet Cami', src: 'sprites/wet-cami.png' }
             ]
@@ -460,12 +460,19 @@
             ]
           },
           {
+            id: 'swimsuits',
+            label: 'Swimsuits',
+            layer: 'swimsuits',
+            items: [
+              { name: 'Powder Blue Swimsuit', src: 'sprites/powder-blue-swimsuit.png' }
+            ]
+          },
+          {
             id: 'costumes',
             label: 'Costumes',
             layer: 'costumes',
             items: [
               { name: 'Nurse', src: 'sprites/costumes/nurse-costume.png' },
-              { name: 'Superhero', src: 'sprites/costumes/superhero.png' }
             ]
           }
           // { id: 'outerwear', label: 'Outerwear', layer: 'outerwear', items: [] },
@@ -648,7 +655,7 @@
     // lists the same shades, darkest (outline) -> lightest (highlight).
     // ---------------------------------------------------------------------
     const SKIN_TONES = {
-      deep: { name: 'Deep', ramp: ['#000000', '#160a08', '#21100d', '#2b1613', '#351c18', '#412420', '#4d2c28', '#593530']},
+      dark: { name: 'Dark', ramp: ['#000000', '#160a08', '#21100d', '#2b1613', '#351c18', '#412420', '#4d2c28', '#593530']},
       chocolate:{ name: 'Chocolate', ramp: ['#050202','#1e0d0a','#2f140c','#3b1a10','#462115','#552e1f','#5e362e','#6d3f32'] },
       cocoa:    { name: 'Cocoa',    ramp: ['#0b0404','#1c1215','#2e1a17','#3c211e','#492b26','#543830','#5c3e35','#6d493e'] },
       original: { name: 'Original', ramp: ['#110606','#2c191d','#49241f','#5f2e28','#733b33','#844d41','#865e55','#ac6d62'] },
