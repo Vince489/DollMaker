@@ -264,6 +264,7 @@
           {
             id: 'skin',
             label: 'Skin',
+            type: 'tone',
             layer: 'body',
             allowNone: false,
             items: [
@@ -296,14 +297,12 @@
             label: 'Nipples',
             layer: 'nipples',
             items: [
-              // { name: 'Small-Lower-Outer', src: 'sprites/nipples/SLO.png' },
-              { name: 'Tiny-Low-Center', src: 'sprites/nipples/SLC.png' },
-              { name: 'Tiny-Low-Inner', src: 'sprites/nipples/SLI.png' },
-              { name: 'Low Nipples 2', src: 'sprites/nipples/nipples-2.png' },
-              { name: 'Mid Nipples 3', src: 'sprites/nipples/nipples-3.png' },
-              { name: 'Mid Nipples 4', src: 'sprites/nipples/nipples-4.png' },
-              { name: 'High Nipples 1', src: 'sprites/nipples/nipples-5.png' },
-              { name: 'High Nipples 2', src: 'sprites/nipples/nipples-6.png' }
+              { name: '4-Low-Center', src: 'sprites/nipples/nipples-3.png' },
+              { name: '4-Low Outer', src: 'sprites/nipples/nipples-4.png' },
+              { name: '4-Mid Center', src: 'sprites/nipples/nipples-5.png' },
+              { name: '4-Mid Outer', src: 'sprites/nipples/nipples-6.png' },
+              { name: '4-High Center', src: 'sprites/nipples/nipples-7.png' },
+              { name: '4-High Outer', src: 'sprites/nipples/nipples-8.png' }
             ]
           },
           {
@@ -445,7 +444,7 @@
             label: 'Tops',
             layer: 'top',
             items: [
-              { name: 'Bikini Top', src: 'sprites/bikini-top.png' },
+              { name: 'Lime Top', src: 'sprites/string-top.png' },
               { name: 'Cream Top', src: 'sprites/cream-top.png' },
               { name: 'White Cami', src: 'sprites/White-Cami.png' },
               { name: 'Wet Cami', src: 'sprites/wet-cami.png' }
@@ -457,6 +456,7 @@
             layer: 'bottom',
             items: [
               { name: 'Sling String', src: 'sprites/white-string-bottom.png' },
+              { name: 'Lime Bottom', src: 'sprites/string-bottom.png' },
             ]
           },
           {
@@ -522,6 +522,12 @@
       body: 'sprites/base.png'
     };
 
+    // Breast shapes that can't be combined with any nipple sprite.
+    const DISALLOWED_NIPPLES_FOR_BREASTS = {
+      'sprites/breasts/slender.png': true,
+      'sprites/breasts/relaxed.png': true
+    };
+
     // ---------------------------------------------------------------------
     // Derived data & sanity checks (no need to edit below to add content)
     // ---------------------------------------------------------------------
@@ -562,6 +568,7 @@
       { name: 'Original', color: '' },
       { name: 'Amber', color: '#e08a2e' },
       { name: 'Emerald', color: '#2ea86f' },
+      { name: 'Gray Olive', color: '#979e75' },
       { name: 'Sapphire', color: '#3b82f6' },
       { name: 'Violet', color: '#9333ea' },
       { name: 'Hazel', color: '#8c6d3f' },
@@ -621,8 +628,8 @@
         // Perceived brightness (0..255)
         const luma = 0.299 * r + 0.587 * g + 0.114 * b;
 
-        // Keep dark pupils/lashes/outlines (< 55) and bright specular highlights (> 225) untouched
-        if (luma >= 55 && luma <= 225) {
+        // Recolor the iris only: keep pupils/outlines (< 55), whites and highlights (> 150) untouched
+        if (luma >= 55 && luma <= 150) {
           // Scale target color by relative brightness so shading steps remain intact
           const shade = luma / 150;
           data[i] = Math.min(255, Math.max(0, Math.round(tr * shade)));
@@ -634,6 +641,76 @@
       oCtx.putImageData(imgData, 0, 0);
       recoloredEyeCache[cacheKey] = offscreen;
       return offscreen;
+    }
+
+    // ---------------------------------------------------------------------
+    // Skin tones. Sprites are drawn once in the original tone; each row below
+    // lists the same shades, darkest (outline) -> lightest (highlight).
+    // ---------------------------------------------------------------------
+    const SKIN_TONES = {
+      deep: { name: 'Deep', ramp: ['#000000', '#160a08', '#21100d', '#2b1613', '#351c18', '#412420', '#4d2c28', '#593530']},
+      chocolate:{ name: 'Chocolate', ramp: ['#050202','#1e0d0a','#2f140c','#3b1a10','#462115','#552e1f','#5e362e','#6d3f32'] },
+      cocoa:    { name: 'Cocoa',    ramp: ['#0b0404','#1c1215','#2e1a17','#3c211e','#492b26','#543830','#5c3e35','#6d493e'] },
+      original: { name: 'Original', ramp: ['#110606','#2c191d','#49241f','#5f2e28','#733b33','#844d41','#865e55','#ac6d62'] },
+      tan:      { name: 'Tan',      ramp: ['#2a120c','#4e2a1f','#7a4330','#96573c','#af6d4a','#c6845a','#d29a73','#e6b48e'] },
+    };
+    const SKIN_LAYERS = ['body', 'breasts', 'nipples', 'slit', 'nose', 'mouth', 'beautyMark', 'eyeshadow', 'hair'];
+    // Hair is mostly not skin: only these hairline / baby-hair shades change.
+    const HAIRLINE_SHADES = ['#321715', '#4a241f', '#562421', '#5f2e28', '#733b33', '#844d41'];
+    const SKIN_MAX_LUMA = 140; // lighter pixels (teeth, shine) are left alone
+
+    let activeSkin = 'original';
+    const skinCache = {};
+
+    const lumaOf = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+
+    function getSkinCanvas(img, src, layer) {
+      if (activeSkin === 'original' || !SKIN_LAYERS.includes(layer)) return img;
+
+      const key = `${src}::${activeSkin}`;
+      if (skinCache[key]) return skinCache[key];
+
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+
+      let imgData;
+      try {
+        imgData = g.getImageData(0, 0, c.width, c.height);
+      } catch (err) {
+        return img; // opened via file:// without a local server
+      }
+
+      const rgb = (hex) => Object.values(hexToRgb(hex));
+      const from = SKIN_TONES.original.ramp.map((hex) => lumaOf(...rgb(hex)));
+      const to = SKIN_TONES[activeSkin].ramp.map(rgb);
+      const d = imgData.data;
+
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] === 0) continue;
+        const luma = lumaOf(d[i], d[i + 1], d[i + 2]);
+        if (luma > SKIN_MAX_LUMA) continue;
+        if (layer === 'hair') {
+          const hex = '#' + [d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+          if (!HAIRLINE_SHADES.includes(hex)) continue;
+        }
+
+        // Find the two ramp shades around this brightness and blend their replacements.
+        let hi = from.findIndex((l) => l >= luma);
+        if (hi < 0) hi = from.length - 1;
+        const lo = Math.max(0, hi - 1);
+        const t = hi === lo ? 0 : Math.min(1, (luma - from[lo]) / (from[hi] - from[lo]));
+
+        for (let k = 0; k < 3; k++) {
+          d[i + k] = Math.round(to[lo][k] + (to[hi][k] - to[lo][k]) * t);
+        }
+      }
+
+      g.putImageData(imgData, 0, 0);
+      skinCache[key] = c;
+      return c;
     }
 
     function loadImage(src) {
@@ -683,7 +760,7 @@
         const drawable =
           layerName === 'eyes' && activeEyeColor
             ? getRecoloredEyeCanvas(img, activeLayers.eyes, activeEyeColor)
-            : img;
+            : getSkinCanvas(img, activeLayers[layerName], layerName);
         ctx.drawImage(drawable, 0, 0, 128, 128);
       });
     }
@@ -772,7 +849,7 @@
         const drawable =
           slot && slot.id === 'eyes' && activeEyeColor
             ? getRecoloredEyeCanvas(img, src, activeEyeColor)
-            : img;
+            : getSkinCanvas(img, src, slot && slot.layer);
         tCtx.drawImage(drawable, crop.x, crop.y, crop.w, crop.h, 0, 0, tCanvas.width, tCanvas.height);
       }
     }
@@ -849,12 +926,21 @@
       }).join('');
     }
 
-    function tileClasses(isActive) {
-      return `group relative aspect-square rounded-xl overflow-hidden flex items-center justify-center transition cursor-pointer border-2 ${
-        isActive
-          ? 'bg-slate-700/90 border-indigo-400 shadow-lg ring-2 ring-indigo-400/30'
-          : 'bg-slate-900/70 hover:bg-slate-800 border-slate-700/80'
-      }`;
+    // Returns why a tile is unavailable, or '' if it can be picked.
+    function getNippleBlockReason(slot, itemSrc) {
+      if (slot.id !== 'nipples' || !itemSrc) return '';
+      if (!DISALLOWED_NIPPLES_FOR_BREASTS[activeLayers.breasts]) return '';
+      const breastItem = SLOT_BY_ID.breasts.items.find((i) => i.src === activeLayers.breasts);
+      return `Not available with ${breastItem ? breastItem.name : 'this breast shape'}`;
+    }
+
+    function tileClasses(isActive, isDisabled = false) {
+      const state = isDisabled
+        ? 'bg-slate-900/40 border-slate-800 cursor-not-allowed'
+        : isActive
+          ? 'bg-slate-700/90 border-indigo-400 shadow-lg ring-2 ring-indigo-400/30 cursor-pointer'
+          : 'bg-slate-900/70 hover:bg-slate-800 border-slate-700/80 cursor-pointer';
+      return `group relative aspect-square rounded-xl overflow-hidden flex items-center justify-center transition border-2 ${state}`;
     }
 
     function tileLabelHtml(label, isActive) {
@@ -869,7 +955,10 @@
       `;
     }
 
-    function tileHtml({ slotId, src, label, isActive, isNone }) {
+    function tileHtml({ slotId, src, label, isActive, isNone, disabledReason = '' }) {
+      const isDisabled = Boolean(disabledReason);
+      const tooltipText = isDisabled ? `${label} — ${disabledReason}` : label;
+
       const inner = isNone
         ? `<svg class="w-7 h-7 sm:w-8 sm:h-8 -mt-2 ${isActive ? 'text-indigo-400' : 'text-slate-500 group-hover:text-slate-300'}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -879,19 +968,28 @@
              height="64"
              data-src="${src}"
              data-slot="${slotId}"
-             class="sprite-thumb w-4/5 h-4/5 -mt-2 object-contain pixelated pointer-events-none"
+             class="sprite-thumb w-4/5 h-4/5 -mt-2 object-contain pixelated pointer-events-none ${isDisabled ? 'opacity-40 grayscale' : ''}"
            ></canvas>`;
+
+      const diagonalStrike = isDisabled
+        ? `<svg class="pointer-events-none absolute inset-0 w-full h-full text-rose-400/80 z-10" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+             <line x1="12" y1="88" x2="88" y2="12" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+           </svg>`
+        : '';
 
       return `
         <button
           type="button"
           data-slot="${slotId}"
           data-src="${src}"
-          title="${label}"
+          title="${tooltipText}"
+          aria-label="${tooltipText}"
           aria-pressed="${isActive}"
-          class="item-btn ${tileClasses(isActive)}"
+          aria-disabled="${isDisabled}"
+          class="item-btn ${tileClasses(isActive, isDisabled)}"
         >
           ${inner}
+          ${diagonalStrike}
           ${tileLabelHtml(label, isActive)}
         </button>
       `;
@@ -1010,23 +1108,48 @@
           `;
         }
 
+        if (slot.type === 'tone') {
+          tiles = Object.entries(SKIN_TONES).map(([id, tone]) =>
+            colorTileHtml({ slotId: slot.id, color: id, label: tone.name, isActive: activeSkin === id })
+              .replace(`background:${id}`, `background:${tone.ramp[5]}`)
+          ).join('');
+
+          return `
+            <section>
+              <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">${slot.label}</h2>
+              <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">${tiles}</div>
+            </section>
+          `;
+        }
+
         const current = activeLayers[slot.layer];
 
         if (slot.allowNone) {
           tiles += tileHtml({ slotId: slot.id, src: '', label: 'None', isActive: current === '', isNone: true });
         }
 
-        tiles += slot.items.map((item) =>
-          tileHtml({ slotId: slot.id, src: item.src, label: item.name, isActive: current === item.src })
-        ).join('');
+        tiles += slot.items.map((item) => {
+          const disabledReason = getNippleBlockReason(slot, item.src);
+          return tileHtml({
+            slotId: slot.id,
+            src: item.src,
+            label: item.name,
+            isActive: current === item.src && !disabledReason,
+            disabledReason
+          });
+        }).join('');
 
         if (slot.items.length === 0) {
           tiles += `<div class="col-span-2 flex items-center text-xs text-slate-500 italic">More coming soon</div>`;
         }
 
+        // Visible explanation, since touch screens don't show title tooltips.
+        const blockReason = getNippleBlockReason(slot, slot.items[0]?.src);
+
         return `
           <section>
             <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">${slot.label}</h2>
+            ${blockReason ? `<p class="text-[11px] text-rose-300 mb-2">${blockReason}</p>` : ''}
             <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">${tiles}</div>
           </section>
         `;
@@ -1079,11 +1202,18 @@
       if (!btn) return;
       const slot = SLOT_BY_ID[btn.dataset.slot];
       if (!slot) return;
+      if (btn.getAttribute('aria-disabled') === 'true') return;
 
       if (slot.type === 'color') {
         activeBackground = btn.dataset.color || btn.dataset.src || '';
+      } else if (slot.type === 'tone') {
+        activeSkin = btn.dataset.color;
       } else {
         activeLayers[slot.layer] = btn.dataset.src;
+        // Switching to a restricted breast shape removes any equipped nipples.
+        if (slot.id === 'breasts' && DISALLOWED_NIPPLES_FOR_BREASTS[btn.dataset.src]) {
+          activeLayers.nipples = '';
+        }
       }
       renderSidebar();
       renderDoll();
@@ -1153,6 +1283,7 @@
       activeLayers = buildDefaultLayers();
       activeBackground = '';
       activeEyeColor = '';
+      activeSkin = 'original';
       renderSidebar();
       renderDoll();
     });
