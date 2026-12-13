@@ -267,7 +267,7 @@
             layer: 'body',
             allowNone: false,
             items: [
-              { name: 'Base', src: 'sprites/base-3.png' }
+              { name: 'Base', src: 'sprites/base.png' }
             ]
           },
           {
@@ -277,9 +277,8 @@
             allowNone: true,
             items: [
               { name: 'Archetypal', src: 'sprites/breasts/archetypal.png' },
-              { name: 'Asymmetrical', src: 'sprites/breasts/2.png' },
-              { name: 'Athletic', src: 'sprites/breasts/3.png' },
-              { name: 'Bell Shape', src: 'sprites/breasts/4.png' },
+              { name: 'Athletic', src: 'sprites/breasts/athletic.png' },
+              { name: 'Bell Shape', src: 'sprites/breasts/bell-shape.png' },
               { name: 'Close Set', src: 'sprites/breasts/close-set.png' },
               { name: 'Conical', src: 'sprites/breasts/conical.png' },
               { name: 'East West', src: 'sprites/breasts/east-west.png' },
@@ -297,7 +296,9 @@
             label: 'Nipples',
             layer: 'nipples',
             items: [
-              { name: 'Low Nipples 1', src: 'sprites/nipples/nipples-1.png' },
+              // { name: 'Small-Lower-Outer', src: 'sprites/nipples/SLO.png' },
+              { name: 'Tiny-Low-Center', src: 'sprites/nipples/SLC.png' },
+              { name: 'Tiny-Low-Inner', src: 'sprites/nipples/SLI.png' },
               { name: 'Low Nipples 2', src: 'sprites/nipples/nipples-2.png' },
               { name: 'Mid Nipples 3', src: 'sprites/nipples/nipples-3.png' },
               { name: 'Mid Nipples 4', src: 'sprites/nipples/nipples-4.png' },
@@ -516,7 +517,7 @@
 
     // 3. DEFAULT LOOK (layer -> sprite). Any layer not listed starts empty.
     const DEFAULTS = {
-      body: 'sprites/base-3.png'
+      body: 'sprites/base.png'
     };
 
     // ---------------------------------------------------------------------
