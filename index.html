@@ -429,7 +429,8 @@
               { name: 'Short Fade', src: 'sprites/hair/hair-2.png' },
               { name: 'Long Hair', src: 'sprites/hair/hair-3.png' },
               { name: 'Curl', src: 'sprites/hair/hair-4.png' },
-              { name: 'Finger Waves', src: 'sprites/hair/hair-5.png' }
+              { name: 'Finger Waves', src: 'sprites/hair/hair-5.png' },
+              { name: 'Bantu Knots', src: 'sprites/hair/bantu-knots.png' },
             ]
           }
           // { id: 'hairAccessory', label: 'Accessories', layer: 'hairAccessory', items: [] },
@@ -464,7 +465,8 @@
             label: 'Swimsuits',
             layer: 'swimsuits',
             items: [
-              { name: 'Powder Blue Swimsuit', src: 'sprites/powder-blue-swimsuit.png' }
+              { name: 'Powder Blue Swimsuit', src: 'sprites/powder-blue-swimsuit.png' },
+              { name: '1 PC Swimsuit', src: 'sprites/open.png' }
             ]
           },
           {
@@ -665,7 +667,7 @@ const SKIN_TONES = {
     };
     const SKIN_LAYERS = ['body', 'breasts', 'nipples', 'slit', 'nose', 'mouth', 'beautyMark', 'eyeshadow', 'hair'];
     // Hair is mostly not skin: only these hairline / baby-hair shades change.
-    const HAIRLINE_SHADES = ['#321715', '#4a241f', '#562421', '#5f2e28', '#733b33', '#844d41'];
+    const HAIRLINE_SHADES = ['#321715', '#4a241f', '#562421', '#5f2e28', '#733b33', '#844d41', '#412620', '#6e322b'];
     const SKIN_MAX_LUMA = 140; // lighter pixels (teeth, shine) are left alone
 
     let activeSkin = 'sienna';
@@ -697,8 +699,22 @@ const SKIN_TONES = {
       const to = SKIN_TONES[activeSkin].ramp.map(rgb);
       const d = imgData.data;
 
+      // For hair, note where the body is: only hair lying over skin can be hairline,
+      // so matching browns out in the buns or ends keep their color.
+      let bodyData = null;
+      const bodyImg = imageCache[activeLayers.body];
+      if (layer === 'hair' && bodyImg) {
+        const b = document.createElement('canvas');
+        b.width = c.width;
+        b.height = c.height;
+        const bCtx = b.getContext('2d');
+        bCtx.drawImage(bodyImg, 0, 0, c.width, c.height);
+        bodyData = bCtx.getImageData(0, 0, c.width, c.height).data;
+      }
+
       for (let i = 0; i < d.length; i += 4) {
         if (d[i + 3] === 0) continue;
+        if (bodyData && bodyData[i + 3] === 0) continue;
         const luma = lumaOf(d[i], d[i + 1], d[i + 2]);
         if (luma > SKIN_MAX_LUMA) continue;
         if (layer === 'hair') {
