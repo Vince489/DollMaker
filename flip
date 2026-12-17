@@ -1,0 +1,37 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import crypto from "node:crypto";
+
+const folder = "C:\\Users\\Vince\\Downloads\\walk-frames";
+// C:\Users\Vince\Downloads\1st rd-frames
+
+const entries = await fs.readdir(folder, { withFileTypes: true });
+const files = entries
+  .filter((entry) => entry.isFile())
+  .map((entry) => entry.name)
+  .sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
+  );
+
+// Pass 1: Rename to unique temporary names to avoid collisions
+const tempItems = [];
+for (let i = 0; i < files.length; i++) {
+  const index = i + 1;
+  const originalName = files[i];
+  const ext = path.extname(originalName);
+  const tempName = `.tmp_${crypto.randomUUID()}_${index}${ext}`;
+
+  await fs.rename(
+    path.join(folder, originalName),
+    path.join(folder, tempName)
+  );
+  tempItems.push({ tempName, index, ext });
+}
+
+// Pass 2: Rename to plain sequential numbers starting from 1
+for (const { tempName, index, ext } of tempItems) {
+  const finalName = `${index}${ext}`;
+  await fs.rename(path.join(folder, tempName), path.join(folder, finalName));
+}
+
+console.log(`Renamed ${tempItems.length} files in ${folder}`);

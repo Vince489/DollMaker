@@ -221,6 +221,8 @@
       'top',
       'swimsuits',
       'costumes',
+      'bracelets',
+      'rings',
       // 'outerwear',
       'earrings',
       'necklace',
@@ -472,7 +474,7 @@
             label: 'Stockings',
             layer: 'stockings',
             items: [
-              { name: 'Red Stockings', src: 'sprites/red-lingerie-stockings.png' }
+              { name: 'Red Stockings 1', src: 'sprites/red-lingerie-stockings-1.png' }
             ]
           },
           {
@@ -509,6 +511,24 @@
         icon: { src: 'sprites/jewelry.png' },
         slots: [
           {
+            id: 'bracelets',
+            label: 'Bracelets',
+            layer: 'bracelets',
+            allowNone: true,
+            items: [
+              { name: 'Bracelet 1', src: 'sprites/bracelet-1.png' }
+            ]
+          },
+          {
+            id: 'rings',
+            label: 'Rings',
+            layer: 'rings',
+            allowNone: true,
+            items: [
+              { name: 'Ring 1', src: 'sprites/ring-1.png' }
+            ]
+          },
+          {
             id: 'earrings',
             label: 'Earrings',
             layer: 'earrings',
@@ -523,7 +543,7 @@
             layer: 'necklace',
             allowNone: true,
             items: [
-              { name: 'Necklace', src: 'sprites/necklace.png' }
+              { name: 'Necklace 1', src: 'sprites/necklace-1.png' },
             ]
           }
         ]
@@ -545,6 +565,7 @@
               { name: 'Beach', src: 'sprites/beach-32.png' },
               { name: 'Vacation', src: 'sprites/sky.png' },
               { name: 'Wall', src: 'sprites/wall-2.png' },
+              { name: 'Room', src: 'sprites/room.png' },
               { name: 'White', color: '#ffffff' },
               { name: 'Blush', color: '#f9c6d3' },
               { name: 'Peach', color: '#fcd9b8' },
@@ -693,9 +714,10 @@ const SKIN_TONES = {
       ebony: { name: 'Ebony', ramp: ['#000000', '#160a08', '#21100d', '#2b1613', '#351c18', '#412420', '#4d2c28', '#593530']},
       mahogany: { name: 'Mahogany', ramp: ['#050202','#1e0d0a','#2f140c','#3b1a10','#462115','#552e1f','#5e362e','#6d3f32'] },
       chestnut:    { name: 'Chestnut',    ramp: ['#080303','#22100d','#341812','#432019','#522820','#623329','#713f33','#824b3d'] },
-      walnut:    { name: 'Walnut',    ramp: ['#0b0404','#1c1215','#2e1a17','#3c211e','#492b26','#543830','#5c3e35','#6d493e'] },
+      walnut: { name: 'Walnut', ramp: ['#0d0505','#271411','#3f1e19','#512721','#63322a','#734035','#7c4f44','#975c50'] },
       sienna: { name: 'Sienna', ramp: ['#110606','#2c191d','#49241f','#5f2e28','#733b33','#844d41','#865e55','#ac6d62'] },
       terracotta:    { name: 'Terracotta',    ramp: ['#1e0f0a','#361b14','#4e281e','#693628','#8c4b36','#a8654e','#bf7f66','#d99c7d'] },
+      caramel:    { name: 'Caramel',    ramp: ['#24110b','#42231a','#643627','#804732','#9e5c40','#b77554','#c98d6d','#e0a886'] },
       ochre:      { name: 'Ochre',      ramp: ['#2a120c','#4e2a1f','#7a4330','#96573c','#af6d4a','#c6845a','#d29a73','#e6b48e'] },
     };
     const SKIN_LAYERS = ['body', 'breasts', 'nipples', 'slit', 'nose', 'mouth', 'beautyMark', 'eyeshadow', 'hair'];
